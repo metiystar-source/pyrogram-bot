@@ -54,12 +54,13 @@ def _register_handlers(app: Client) -> None:
     logger.info('Registering handlers...')
 
     # Command handlers
-    from bot.handlers.command import start, help, admin, ping
+    from bot.handlers.command import start, help, admin, ping, voice_chat
 
     start.register(app)
     help.register(app)
     admin.register(app)
     ping.register(app)
+    voice_chat.register(app)
 
     # Callback handlers
     from bot.handlers.callback import main_menu, profile
@@ -110,9 +111,12 @@ async def start_bot(app: Client) -> None:
     Start the bot:
     - Initialize database
     - Start the Pyrogram client
+    - Start the Voice Chat Manager
     - Log bot info
     """
     from bot.core.database import init_db
+    from bot.services.voice.manager import VoiceChatManager
+    from bot.services.voice.registry import set_voice_chat_manager
 
     logger.info('Starting bot...')
 
@@ -121,6 +125,49 @@ async def start_bot(app: Client) -> None:
 
     # Start Pyrogram
     await app.start()
+
+    # Start Voice Chat Manager
+    logger.info('Starting Voice Chat Manager...')
+    vc_manager = VoiceChatManager(pyrogram_client=app)
+
+    # Subscribe to VC events for logging
+    async def _on_joined(event):
+        logger.info('VC event: JOINED', chat_id=event.chat_id)
+
+    async def _on_left(event):
+        logger.info('VC event: LEFT', chat_id=event.chat_id, reason=event.reason)
+
+    async def _on_reconnect_attempt(event):
+        logger.info(
+            'VC event: RECONNECT_ATTEMPT',
+            chat_id=event.chat_id,
+            attempt=event.attempt,
+        )
+
+    async def _on_reconnect_success(event):
+        logger.info('VC event: RECONNECT_SUCCESS', chat_id=event.chat_id, attempt=event.attempt)
+
+    async def _on_reconnect_failed(event):
+        logger.error('VC event: RECONNECT_FAILED', chat_id=event.chat_id, attempt=event.attempt)
+
+    vc_manager.on_joined(_on_joined)
+    vc_manager.on_left(_on_left)
+    vc_manager.on_reconnect_attempt(_on_reconnect_attempt)
+    vc_manager.on_reconnect_success(_on_reconnect_success)
+    vc_manager.on_reconnect_failed(_on_reconnect_failed)
+
+    try:
+        await vc_manager.start()
+        set_voice_chat_manager(vc_manager)
+        logger.info('Voice Chat Manager started')
+    except Exception as e:
+        logger.warning(
+            'Voice Chat Manager failed to start (voice chat features will be disabled)',
+            error=str(e),
+            exc_info=True,
+        )
+        # Don't fail bot startup if VC fails
+        # The /vc_* commands will report VC_NOT_STARTED
 
     # Get bot info
     me = await app.get_me()
@@ -143,12 +190,24 @@ async def start_bot(app: Client) -> None:
 async def stop_bot(app: Client) -> None:
     """
     Stop the bot gracefully:
+    - Stop the Voice Chat Manager
     - Stop the Pyrogram client
     - Close database connections
     """
     from bot.core.database import close_db
+    from bot.services.voice.registry import get_voice_chat_manager, clear_voice_chat_manager
 
     logger.info('Stopping bot...')
+
+    # Stop Voice Chat Manager first
+    vc_manager = get_voice_chat_manager()
+    if vc_manager is not None:
+        try:
+            await vc_manager.stop()
+            logger.info('Voice Chat Manager stopped')
+        except Exception as e:
+            logger.warning('Error stopping Voice Chat Manager', error=str(e))
+        clear_voice_chat_manager()
 
     await app.stop()
     await close_db()

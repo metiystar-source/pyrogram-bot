@@ -5,6 +5,14 @@ pyrogram==2.0.106
 TgCrypto==1.2.5
 
 # ============================================
+# Voice Chat
+# ============================================
+# NOTE: tgcalls requires compilation. On systems without build tools,
+# the bot will fall back to MockVoiceChatClient automatically.
+# Install with: pip install pytgcalls
+pytgcalls>=2.1.0
+
+# ============================================
 # Database
 # ============================================
 SQLAlchemy[asyncio]==2.0.32
