@@ -385,3 +385,74 @@ class Messages:
             lines.append(f'\n... و {len(tracks) - 20} آهنگ دیگر')
 
         return '\n'.join(lines)
+
+    # ========================================
+    # Security & Permissions
+    # ========================================
+
+    SEC_PERMISSION_DENIED = '🚫 شما دسترسی لازم برای این عملیات را ندارید.'
+    SEC_BANNED = '🚫 شما مسدود شده‌اید و نمی‌توانید از این ربات استفاده کنید.'
+    SEC_USER_NOT_FOUND = '❌ کاربر یافت نشد.'
+    SEC_ROLE_NOT_FOUND = '❌ نقش مورد نظر یافت نشد.'
+    SEC_CANNOT_MODIFY_SELF = '❌ نمی‌توانید نقش خود را تغییر دهید.'
+    SEC_INSUFFICIENT_HIERARCHY = '🚫 شما نمی‌توانید این کاربر را مدیریت کنید.'
+    SEC_ROLE_ASSIGNED = '✅ نقش "{role}" به کاربر {name} اختصاص یافت.'
+    SEC_ROLE_ALREADY_ASSIGNED = '⚠️ این کاربر از قبل این نقش را دارد.'
+    SEC_CANNOT_ASSIGN_OWNER = '❌ نقش مالک قابل اختصاص نیست.'
+    SEC_SUSPICIOUS_ACTIVITY = '⚠️ فعالیت مشکوک شناسایی شد. لطفاً بعداً تلاش کنید.'
+    SEC_NO_PERMISSIONS = '📋 شما هیچ دسترسی خاصی ندارید.'
+
+    @staticmethod
+    def sec_permissions_list(permissions: list) -> str:
+        """Generate a permissions list message."""
+        if not permissions:
+            return Messages.SEC_NO_PERMISSIONS
+
+        lines = ['📋 **دسترسی‌های شما**\n']
+        for perm in permissions:
+            label = perm.get('label', perm.get('name', 'نامشخص')) if isinstance(perm, dict) else str(perm)
+            lines.append(f'  ✅ {label}')
+
+        return '\n'.join(lines)
+
+    @staticmethod
+    def sec_roles_list(roles: list) -> str:
+        """Generate a roles list message."""
+        lines = ['🎭 **نقش‌های موجود**\n']
+        for role in roles:
+            if isinstance(role, dict):
+                icon = role.get('icon', '👤')
+                name = role.get('label', role.get('name', 'نامشخص'))
+                level = role.get('level', 0)
+                perm_count = role.get('permission_count', 0)
+                lines.append(f'{icon} **{name}** (سطح: {level}، دسترسی‌ها: {perm_count})')
+            else:
+                lines.append(f'  • {role}')
+
+        return '\n'.join(lines)
+
+    @staticmethod
+    def sec_user_info(user_dict: dict) -> str:
+        """Generate a user info message with role and permissions."""
+        name = user_dict.get('name', 'نامشخص')
+        role_label = user_dict.get('role_label', 'کاربر')
+        permissions = user_dict.get('permissions', [])
+
+        lines = [
+            '👤 **اطلاعات کاربر**\n',
+            f'• **نام:** {name}',
+            f'• **نقش:** {role_label}',
+            f'• **تعداد دسترسی‌ها:** {len(permissions)}',
+        ]
+
+        if permissions:
+            lines.append('\n📋 **دسترسی‌ها:**')
+            for perm in permissions[:10]:
+                if isinstance(perm, dict):
+                    lines.append(f'  ✅ {perm.get("label", perm.get("name", "نامشخص"))}')
+                else:
+                    lines.append(f'  ✅ {perm}')
+            if len(permissions) > 10:
+                lines.append(f'  ... و {len(permissions) - 10} مورد دیگر')
+
+        return '\n'.join(lines)

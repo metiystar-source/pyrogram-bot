@@ -90,19 +90,23 @@ def _register_middleware(app: Client) -> None:
 
     from bot.middleware.logging import LoggingMiddleware
     from bot.middleware.auth import AuthMiddleware
+    from bot.middleware.permission import PermissionMiddleware
     from bot.middleware.rate_limit import RateLimitMiddleware
 
     # Middleware order matters! They run in registration order.
-    # Logging first (so all requests are logged),
-    # then auth (so we know who the user is),
-    # then rate limiting (per-user).
+    # 1. Logging first (so all requests are logged)
+    # 2. Auth (creates/updates user, attaches to update)
+    # 3. Permission (blocks banned users after auth)
+    # 4. Rate limiting (per-user, after auth)
     logging_mw = LoggingMiddleware()
     auth_mw = AuthMiddleware()
+    permission_mw = PermissionMiddleware()
     rate_limit_mw = RateLimitMiddleware()
 
     # Register as group=1 (runs before group=0 handlers)
     app.add_handler(logging_mw.create_handler(), group=1)
     app.add_handler(auth_mw.create_handler(), group=1)
+    app.add_handler(permission_mw.create_handler(), group=1)
     app.add_handler(rate_limit_mw.create_handler(), group=1)
 
     logger.info('All middleware registered')
@@ -125,6 +129,8 @@ async def start_bot(app: Client) -> None:
     from bot.services.media.player import ensure_ffmpeg_available
     from bot.services.queue.queue_manager import QueueManager
     from bot.services.queue.registry import set_queue_manager
+    from bot.services.security.security_manager import SecurityManager
+    from bot.services.security.registry import set_security_manager
 
     logger.info('Starting bot...')
 
@@ -133,6 +139,20 @@ async def start_bot(app: Client) -> None:
 
     # Start Pyrogram
     await app.start()
+
+    # Start Security Manager (before other services that depend on it)
+    logger.info('Starting Security Manager...')
+    security_manager = SecurityManager()
+    try:
+        await security_manager.start()
+        set_security_manager(security_manager)
+        logger.info('Security Manager started')
+    except Exception as e:
+        logger.warning(
+            'Security Manager failed to start',
+            error=str(e),
+            exc_info=True,
+        )
 
     # Start Voice Chat Manager
     logger.info('Starting Voice Chat Manager...')
@@ -283,6 +303,7 @@ async def stop_bot(app: Client) -> None:
     from bot.services.voice.registry import get_voice_chat_manager, clear_voice_chat_manager
     from bot.services.media.registry import get_media_player_manager, clear_media_player_manager
     from bot.services.queue.registry import get_queue_manager, clear_queue_manager
+    from bot.services.security.registry import get_security_manager, clear_security_manager
 
     logger.info('Stopping bot...')
 
@@ -315,6 +336,16 @@ async def stop_bot(app: Client) -> None:
         except Exception as e:
             logger.warning('Error stopping Voice Chat Manager', error=str(e))
         clear_voice_chat_manager()
+
+    # Stop Security Manager
+    security_manager = get_security_manager()
+    if security_manager is not None:
+        try:
+            await security_manager.stop()
+            logger.info('Security Manager stopped')
+        except Exception as e:
+            logger.warning('Error stopping Security Manager', error=str(e))
+        clear_security_manager()
 
     await app.stop()
     await close_db()
