@@ -25,6 +25,7 @@ import { PrismaRefreshTokenRepository } from '../infrastructure/database/reposit
 import { JwtTokenService } from '../infrastructure/auth/JwtTokenService.js';
 import { BcryptPasswordHasher } from '../infrastructure/auth/BcryptPasswordHasher.js';
 import { InMemoryEventDispatcher } from '../infrastructure/events/InMemoryEventDispatcher.js';
+import { AuditLogger } from '../infrastructure/logger/AuditLogger.js';
 
 import { ILogger } from '../application/ports/ILogger.js';
 import { ITokenService } from '../application/ports/ITokenService.js';
@@ -75,6 +76,9 @@ export interface DependencyContainer {
 
   // Application services
   authApplicationService: AuthApplicationService;
+
+  // Audit
+  auditLogger: AuditLogger;
 
   // Controllers
   authController: AuthController;
@@ -155,7 +159,10 @@ export function initializeContainer(): DependencyContainer {
     logoutUserUseCase
   );
 
-  // 9. Controllers
+  // 9. Audit logger
+  const auditLogger = new AuditLogger(logger.child({ component: 'audit' }));
+
+  // 10. Controllers
   const authController = new AuthController(authApplicationService);
   const userController = new UserController(getUserProfileUseCase, updateUserProfileUseCase);
 
@@ -175,6 +182,7 @@ export function initializeContainer(): DependencyContainer {
     getUserProfileUseCase,
     updateUserProfileUseCase,
     authApplicationService,
+    auditLogger,
     authController,
     userController,
     shutdown: async () => {

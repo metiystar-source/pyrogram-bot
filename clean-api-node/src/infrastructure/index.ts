@@ -29,6 +29,12 @@ export { BcryptPasswordHasher } from './auth/BcryptPasswordHasher.js';
 
 // Logger
 export { PinoLogger } from './logger/PinoLogger.js';
+export { LoggerFactory } from './logger/LoggerFactory.js';
+export { logContext, type LogContextData } from './logger/LogContext.js';
+export { serializeError, type SerializedError } from './logger/ErrorSerializer.js';
+export { classifyError, type ErrorClassification, type ErrorClass, type LogLevel } from './logger/ErrorTaxonomy.js';
+export { GlobalErrorHandler, type GlobalErrorHandlerOptions } from './logger/GlobalErrorHandler.js';
+export { AuditLogger, type AuditEvent, type AuditOutcome } from './logger/AuditLogger.js';
 
 // HTTP
 export { HttpClient } from './http/HttpClient.js';

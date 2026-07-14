@@ -6,7 +6,15 @@
  * Purpose:
  * - Build the Express app
  * - Start the HTTP server on the configured port
+ * - Register the GlobalErrorHandler for uncaught exceptions
  * - Handle graceful shutdown (SIGTERM, SIGINT)
+ *
+ * Startup sequence:
+ *   1. Load config (validates env vars, fails fast on missing/invalid)
+ *   2. Initialize dependency container (wires all layers)
+ *   3. Register GlobalErrorHandler (catches uncaughtException, unhandledRejection)
+ *   4. Start HTTP server
+ *   5. Log a startup banner with the active configuration
  *
  * Graceful shutdown:
  *   1. Stop accepting new connections (server.close)
@@ -20,48 +28,73 @@
 
 import { createApp } from './app.js';
 import { getContainer } from './container/DependencyContainer.js';
+import { GlobalErrorHandler } from './infrastructure/logger/GlobalErrorHandler.js';
 
 async function bootstrap(): Promise<void> {
+  // 1. Build the app and initialize dependencies
   const { app } = createApp();
   const container = getContainer();
   const { config, logger } = container;
 
+  // 2. Register the global error handler BEFORE starting the server
+  // This catches uncaughtException and unhandledRejection with full logging
+  const globalErrorHandler = new GlobalErrorHandler({
+    logger,
+    onShutdown: async (reason) => {
+      logger.info('Global error handler triggered shutdown', {
+        category: 'system',
+        reason
+      });
+      await container.shutdown();
+    }
+  });
+  globalErrorHandler.register();
+
+  // 3. Start the HTTP server
   const server = app.listen(config.app.port, config.app.host, () => {
-    logger.info(`🚀 Server listening on http://${config.app.host}:${config.app.port}`, {
+    logger.info('Server started', {
+      category: 'app',
+      host: config.app.host,
+      port: config.app.port,
       env: config.app.env,
-      port: config.app.port
+      nodeVersion: process.version,
+      pid: process.pid
     });
   });
 
-  // Graceful shutdown
+  // 4. Graceful shutdown handler
   let shuttingDown = false;
 
   const shutdown = async (signal: string) => {
     if (shuttingDown) {
-      logger.warn('Shutdown already in progress, forcing exit...');
+      logger.warn('Shutdown already in progress, forcing exit...', { category: 'system' });
       process.exit(1);
     }
 
     shuttingDown = true;
-    logger.info(`Received ${signal}, shutting down gracefully...`);
+    logger.info('Received shutdown signal', { category: 'system', signal });
 
-    // 1. Stop accepting new connections
+    // Stop accepting new connections
     server.close(async (err) => {
       if (err) {
-        logger.error('Error closing HTTP server', { error: err.message });
+        logger.error('Error closing HTTP server', {
+          category: 'system',
+          error: err
+        });
         process.exit(1);
       }
 
-      logger.info('HTTP server closed.');
+      logger.info('HTTP server closed', { category: 'system' });
 
-      // 2. Close DB connections and other resources
+      // Close DB connections and other resources
       try {
         await container.shutdown();
-        logger.info('Graceful shutdown complete. Goodbye!');
+        logger.info('Graceful shutdown complete', { category: 'system' });
         process.exit(0);
       } catch (shutdownError) {
         logger.error('Error during shutdown', {
-          error: shutdownError instanceof Error ? shutdownError.message : String(shutdownError)
+          category: 'system',
+          error: shutdownError instanceof Error ? shutdownError : new Error(String(shutdownError))
         });
         process.exit(1);
       }
@@ -69,7 +102,8 @@ async function bootstrap(): Promise<void> {
 
     // Force exit after the configured timeout if graceful shutdown stalls
     setTimeout(() => {
-      logger.error('Graceful shutdown timed out, forcing exit.', {
+      logger.error('Graceful shutdown timed out, forcing exit', {
+        category: 'system',
         timeoutMs: config.http.shutdownTimeoutMs
       });
       process.exit(1);
@@ -79,25 +113,10 @@ async function bootstrap(): Promise<void> {
   // Register signal handlers
   process.on('SIGTERM', () => shutdown('SIGTERM'));
   process.on('SIGINT', () => shutdown('SIGINT'));
-
-  // Catch uncaught errors (last resort)
-  process.on('uncaughtException', (error: Error) => {
-    logger.fatal('Uncaught exception', {
-      message: error.message,
-      stack: error.stack
-    });
-    shutdown('uncaughtException');
-  });
-
-  process.on('unhandledRejection', (reason: unknown) => {
-    logger.fatal('Unhandled promise rejection', {
-      reason: reason instanceof Error ? reason.message : String(reason)
-    });
-    shutdown('unhandledRejection');
-  });
 }
 
 bootstrap().catch((error) => {
-  console.error('❌ Failed to start server:', error);
+  // Last-resort error handler if bootstrap itself fails
+  console.error('Failed to start server:', error);
   process.exit(1);
 });

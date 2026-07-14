@@ -18,6 +18,7 @@ import { Request, Response, NextFunction } from 'express';
 import { ITokenService } from '../../../application/ports/ITokenService.js';
 import { TokenInvalidError } from '../../../domain/errors/TokenError.js';
 import { ApiResponse } from '../presenters/ApiResponse.js';
+import { logContext } from '../../../infrastructure/logger/LogContext.js';
 
 export interface AuthenticatedUser {
   id: string;
@@ -49,6 +50,10 @@ export function authMiddleware(tokenService: ITokenService) {
         email: payload.email,
         role: payload.role
       } as AuthenticatedUser;
+
+      // Enrich the log context with the authenticated user ID
+      // All subsequent logs in this request will include userId
+      logContext.update({ userId: payload.userId });
 
       next();
     } catch (error) {

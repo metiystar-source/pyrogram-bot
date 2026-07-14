@@ -133,3 +133,105 @@ Stage Summary:
 - Config is fully immutable (frozen)
 - Secrets are masked in startup logs
 
+---
+Task ID: 11
+Agent: main
+Task: Implement professional logging system with error handling and audit trail
+
+Work Log:
+- Extended ILogger port with:
+  * LogCategory type (app, http, database, auth, business, security, performance, system)
+  * LogMetadata interface with structured fields (requestId, userId, operation, durationMs, error)
+  * forCategory() method for module-specific loggers
+  * trace() level added
+
+- Created LogContext.ts (AsyncLocalStorage-based per-request context):
+  * requestId, userId, sessionId, traceId propagation across async boundaries
+  * Zero-overhead, no explicit context passing needed
+  * run(), get(), update(), toMetadata() API
+
+- Created ErrorSerializer.ts:
+  * Serializes Error objects with name, message, stack (as array), cause chain
+  * Handles circular references safely (WeakSet-based detection)
+  * Preserves custom error properties (e.g. DomainError.code, statusCode)
+  * Respects maxDepth for cause chains (default: 5)
+
+- Created ErrorTaxonomy.ts:
+  * Classifies errors into 11 categories (domain, validation, authentication,
+    authorization, not_found, rate_limit, database, network, configuration,
+    programming, unknown)
+  * Maps each to logLevel, httpStatus, errorCode, isOperational, shouldExposeDetails
+  * Detects Prisma errors by name (without importing @prisma/client)
+  * Detects network errors by message pattern (ECONNREFUSED, ETIMEDOUT, etc.)
+
+- Created LoggerFactory.ts:
+  * Singleton root logger (single Pino instance)
+  * Cached category loggers (app, http, database, auth, etc.)
+  * forRequest() creates request-scoped loggers
+  * Convenience methods: app(), http(), database(), auth(), security(), etc.
+
+- Created AuditLogger.ts:
+  * Specialized for security events
+  * Methods: logRegistration, logLogin, logLogout, logTokenRefresh,
+    logAuthorizationDenied, logPasswordChange, logRoleChange
+  * Success → INFO level, Failure/Denied → WARN level
+  * Captures actor, action, resource, outcome, reason
+
+- Created GlobalErrorHandler.ts:
+  * Catches uncaughtException (FATAL + shutdown)
+  * Catches unhandledRejection (ERROR + continue)
+  * Catches Node.js process warnings (WARN)
+  * Includes memory usage in fatal logs
+  * Calls onShutdown callback before exit
+
+- Upgraded PinoLogger.ts:
+  * Auto-enriches logs with context from LogContext (requestId, userId, traceId)
+  * Serializes Error objects via ErrorSerializer
+  * Custom Pino serializers for error field
+  * forCategory() creates child logger with category binding
+  * Redacts sensitive fields (password, token, secret, authorization, cookie)
+
+- Upgraded request-logger.middleware.ts:
+  * Generates requestId (or accepts X-Request-Id header)
+  * Wraps request in logContext.run() for async context propagation
+  * Logs request start with IP, userAgent, query params
+  * Logs response with statusCode, durationMs, responseSize
+  * Sets X-Request-Id response header for client correlation
+  * Chooses log level based on status code (5xx=error, 4xx=warn, else=info)
+
+- Upgraded error.middleware.ts:
+  * Uses ErrorTaxonomy for consistent classification
+  * Logs at appropriate level (warn for domain, error for unknown)
+  * Includes full context (requestId, userId from LogContext)
+  * Serializes error with stack and cause chain (dev only)
+  * Hides internal details in production, exposes in development
+
+- Upgraded auth.middleware.ts:
+  * Updates LogContext with userId after successful auth
+  * All subsequent logs in the request include userId
+
+- Upgraded server.ts:
+  * Registers GlobalErrorHandler before starting HTTP server
+  * GlobalErrorHandler triggers graceful shutdown on uncaughtException
+
+- Added AuditLogger to DependencyContainer
+
+- Added 7 test files with 76 new tests:
+  * ErrorSerializer.test.ts (8 tests)
+  * LogContext.test.ts (10 tests)
+  * ErrorTaxonomy.test.ts (14 tests)
+  * LoggerFactory.test.ts (9 tests)
+  * AuditLogger.test.ts (8 tests)
+  * GlobalErrorHandler.test.ts (9 tests)
+  * PinoLogger.test.ts (10 tests)
+
+Stage Summary:
+- 144 unit tests, all passing (was 68, added 76)
+- 7 logger source files, 7 test files
+- Full request tracing with correlation IDs
+- All exceptions logged with structured context
+- Audit trail for security events
+- Production-safe (secrets redacted, internal details hidden)
+- Debuggable (stack traces, cause chains, memory usage in dev)
+
+

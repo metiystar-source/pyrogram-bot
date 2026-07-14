@@ -42,7 +42,7 @@ export class InMemoryEventDispatcher implements IEventDispatcher {
       } catch (error) {
         this.logger.error('Event handler failed', {
           eventType: event.eventType,
-          error: error instanceof Error ? error.message : String(error)
+          error: error instanceof Error ? error : new Error(String(error))
         });
       }
     }
