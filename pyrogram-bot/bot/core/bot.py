@@ -54,13 +54,14 @@ def _register_handlers(app: Client) -> None:
     logger.info('Registering handlers...')
 
     # Command handlers
-    from bot.handlers.command import start, help, admin, ping, voice_chat
+    from bot.handlers.command import start, help, admin, ping, voice_chat, media_player
 
     start.register(app)
     help.register(app)
     admin.register(app)
     ping.register(app)
     voice_chat.register(app)
+    media_player.register(app)
 
     # Callback handlers
     from bot.handlers.callback import main_menu, profile
@@ -112,11 +113,15 @@ async def start_bot(app: Client) -> None:
     - Initialize database
     - Start the Pyrogram client
     - Start the Voice Chat Manager
+    - Start the Media Player Manager
     - Log bot info
     """
     from bot.core.database import init_db
     from bot.services.voice.manager import VoiceChatManager
     from bot.services.voice.registry import set_voice_chat_manager
+    from bot.services.media.manager import MediaPlayerManager
+    from bot.services.media.registry import set_media_player_manager
+    from bot.services.media.player import ensure_ffmpeg_available
 
     logger.info('Starting bot...')
 
@@ -166,8 +171,60 @@ async def start_bot(app: Client) -> None:
             error=str(e),
             exc_info=True,
         )
-        # Don't fail bot startup if VC fails
-        # The /vc_* commands will report VC_NOT_STARTED
+
+    # Start Media Player Manager
+    logger.info('Starting Media Player Manager...')
+
+    # Stream sink: send audio bytes to the voice chat
+    # This is a placeholder — in a real deployment, this would call
+    # pytgcalls to stream the audio to the voice chat.
+    async def _stream_sink(chat_id: int, data: bytes) -> None:
+        """Send audio bytes to the voice chat for the given chat."""
+        # In production, this would be:
+        # vc_manager = get_voice_chat_manager()
+        # if vc_manager and vc_manager.is_started:
+        #     await vc_manager.send_audio(chat_id, data)
+        # For now, we just log the chunk size (debug level only)
+        logger.debug('Audio chunk sent', chat_id=chat_id, bytes=len(data))
+
+    # Check if FFmpeg is available
+    ffmpeg_available = True
+    try:
+        await ensure_ffmpeg_available()
+    except Exception as e:
+        logger.warning(
+            'FFmpeg not available (media player features will be disabled)',
+            error=str(e),
+        )
+        ffmpeg_available = False
+
+    mp_manager = MediaPlayerManager(
+        stream_sink=_stream_sink,
+        use_mock_player=not ffmpeg_available,
+    )
+
+    # Subscribe to media player events for logging
+    async def _on_media_event(event_data):
+        event_type = event_data.get('event_type', 'unknown')
+        chat_id = event_data.get('chat_id')
+        logger.info(
+            'Media event',
+            event_type=event_type,
+            chat_id=chat_id,
+        )
+
+    mp_manager.on_event(_on_media_event)
+
+    try:
+        await mp_manager.start()
+        set_media_player_manager(mp_manager)
+        logger.info('Media Player Manager started')
+    except Exception as e:
+        logger.warning(
+            'Media Player Manager failed to start',
+            error=str(e),
+            exc_info=True,
+        )
 
     # Get bot info
     me = await app.get_me()
@@ -184,22 +241,35 @@ async def start_bot(app: Client) -> None:
     print(f'  👥 Username: @{me.username}')
     print(f'  🆔 ID: {me.id}')
     print(f'  🌍 Environment: {settings.ENVIRONMENT}')
+    print(f'  🎵 FFmpeg: {"✅" if ffmpeg_available else "❌"}')
     print('=' * 50 + '\n')
 
 
 async def stop_bot(app: Client) -> None:
     """
     Stop the bot gracefully:
+    - Stop the Media Player Manager
     - Stop the Voice Chat Manager
     - Stop the Pyrogram client
     - Close database connections
     """
     from bot.core.database import close_db
     from bot.services.voice.registry import get_voice_chat_manager, clear_voice_chat_manager
+    from bot.services.media.registry import get_media_player_manager, clear_media_player_manager
 
     logger.info('Stopping bot...')
 
-    # Stop Voice Chat Manager first
+    # Stop Media Player Manager first (so streams stop before VC)
+    mp_manager = get_media_player_manager()
+    if mp_manager is not None:
+        try:
+            await mp_manager.shutdown()
+            logger.info('Media Player Manager stopped')
+        except Exception as e:
+            logger.warning('Error stopping Media Player Manager', error=str(e))
+        clear_media_player_manager()
+
+    # Stop Voice Chat Manager
     vc_manager = get_voice_chat_manager()
     if vc_manager is not None:
         try:

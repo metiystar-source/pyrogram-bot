@@ -228,3 +228,73 @@ class Messages:
     BTN_VC_LEAVE = '👋 قطع اتصال'
     BTN_VC_STATUS = '📊 وضعیت ویس'
     BTN_VC_RECONNECT = '🔁 اتصال مجدد'
+    BTN_PLAY = '▶️ پخش'
+    BTN_PAUSE = '⏸️ توقف موقت'
+    BTN_RESUME = '▶️ ادامه'
+    BTN_STOP = '⏹️ توقف'
+    BTN_SKIP = '⏭️ بعدی'
+
+    # ========================================
+    # Media Player
+    # ========================================
+
+    MP_NOT_STARTED = '❌ سیستم پخش رسانه راه‌اندازی نشده است.'
+    MP_NOT_PLAYING = '❌ هیچ رسانه‌ای در حال پخش نیست.'
+    MP_ALREADY_PLAYING = '⚠️ در حال حاضر رسانه‌ای در حال پخش است. ابتدا `/stop` را بفرستید.'
+    MP_PLAYING = '▶️ در حال پخش...'
+    MP_PAUSED = '⏸️ پخش متوقف شد. برای ادامه `/resume` را بفرستید.'
+    MP_RESUMED = '▶️ پخش ادامه یافت.'
+    MP_STOPPED = '⏹️ پخش متوقف شد.'
+    MP_FINISHED = '✅ پخش رسانه به پایان رسید.'
+    MP_LOADING = '🔄 در حال بارگذاری رسانه...'
+    MP_FILE_NOT_FOUND = '❌ فایل یافت نشد.'
+    MP_FORMAT_NOT_SUPPORTED = '❌ این فرمت پشتیبانی نمی‌شود. فرمت‌های مجاز: mp3, wav, ogg, m4a, mp4, mkv, webm'
+    MP_FILE_TOO_LARGE = '❌ حجم فایل بیش از حد مجاز است.'
+    MP_FILE_TOO_LONG = '❌ مدت فایل بیش از حد مجاز است.'
+    MP_FFMPEG_ERROR = '❌ خطای پردازش رسانه. لطفاً فایل دیگری امتحان کنید.'
+    MP_FFMPEG_NOT_FOUND = '❌ FFmpeg روی سرور نصب نیست.'
+    MP_RESOURCE_LIMIT = '❌ تعداد پخش همزمان به حداکثر رسیده است.'
+    MP_NO_FILE = '❌ لطفاً یک فایل یا لینک رسانه ارسال کنید. مثال: `/play /path/to/song.mp3`'
+
+    @staticmethod
+    def mp_now_playing(info: dict) -> str:
+        """Generate a 'now playing' message from media info."""
+        media = info.get('media', {})
+        title = media.get('title', 'نامشخص')
+        duration = media.get('duration_formatted', '??:??')
+        quality = info.get('quality', 'medium')
+        media_type = media.get('media_type', 'audio')
+        type_icon = '🎵' if media_type == 'audio' else '🎬'
+
+        return (
+            f'{type_icon} **در حال پخش**\n\n'
+            f'• **عنوان:** {title}\n'
+            f'• **مدت:** {duration}\n'
+            f'• **کیفیت:** {quality}\n\n'
+            f'دستورات: `/pause` `/resume` `/stop`'
+        )
+
+    @staticmethod
+    def mp_status(status: dict) -> str:
+        """Generate a media player status message."""
+        if not status.get('playing'):
+            state_label = status.get('state_label', 'غیرفعال')
+            return (
+                '📊 **وضعیت پخش**\n\n'
+                f'• **وضعیت:** {state_label}'
+            )
+
+        media = status.get('media', {})
+        title = media.get('title', 'نامشخص')
+        duration = media.get('duration_formatted', '??:??')
+        position = status.get('position_formatted', '??:??')
+        quality = status.get('quality', 'medium')
+        state_label = status.get('state_label', 'در حال پخش')
+
+        return (
+            '📊 **وضعیت پخش**\n\n'
+            f'• **عنوان:** {title}\n'
+            f'• **وضعیت:** {state_label}\n'
+            f'• **موقعیت:** {position} / {duration}\n'
+            f'• **کیفیت:** {quality}'
+        )
