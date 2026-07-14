@@ -67,11 +67,13 @@ async function bootstrap(): Promise<void> {
       }
     });
 
-    // Force exit after 30 seconds if graceful shutdown stalls
+    // Force exit after the configured timeout if graceful shutdown stalls
     setTimeout(() => {
-      logger.error('Graceful shutdown timed out, forcing exit.');
+      logger.error('Graceful shutdown timed out, forcing exit.', {
+        timeoutMs: config.http.shutdownTimeoutMs
+      });
       process.exit(1);
-    }, 30000).unref();
+    }, config.http.shutdownTimeoutMs).unref();
   };
 
   // Register signal handlers

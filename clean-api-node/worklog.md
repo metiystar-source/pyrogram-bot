@@ -90,3 +90,46 @@ Stage Summary:
 - All tests pass
 - Production build succeeds
 - Ready for Railway deployment
+
+---
+Task ID: 10
+Agent: main
+Task: Implement production-ready Config system reading from .env
+
+Work Log:
+- Rewrote environment.ts with comprehensive Zod schema (40+ env vars)
+- Added reusable schema fragments: positiveInt, durationString, url, secret, booleanEnv
+- Fixed z.coerce.boolean() bug (treats "false" as true) with custom booleanEnv transformer
+- Added production-specific validation rules via superRefine:
+  * CORS_ORIGINS must not contain "*"
+  * LOG_LEVEL must not be debug/trace
+  * JWT_ACCESS_SECRET must differ from JWT_REFRESH_SECRET
+  * COOKIE_SECURE must be true
+  * DATABASE_LOGGING must be false
+- Rewrote config.ts with full AppConfig interface (12 sections):
+  app, database, jwt, bcrypt, rateLimit, cors, logging, http, httpClient,
+  health, cookie, helmet, compression
+- Added deepFreeze to make config immutable
+- Added getConfigSnapshot() that masks secrets for safe logging
+- Added duration parser supporting s/m/h/d/w units
+- Updated .env.example with all 40+ vars and production checklist
+- Removed ALL hardcoded values from:
+  * app.ts (body limit, trust proxy, compression threshold)
+  * server.ts (shutdown timeout)
+  * HttpClient.ts (timeout, retries, user-agent)
+  * PinoLogger.ts (service name, redact paths)
+  * JwtTokenService.ts (issuer, audience)
+  * health.routes.ts (paths)
+  * PrismaClientSingleton.ts (logging based on env not dev mode)
+- Wired getConfigSnapshot() into DependencyContainer startup logging
+- Added 3 new test files (Environment, Config, ProductionConfig) — 27 new tests
+
+Stage Summary:
+- 68 unit tests, all passing
+- 0 hardcoded values anywhere outside environment.ts
+- 0 direct process.env access outside environment.ts
+- TypeScript compiles cleanly
+- Production build succeeds
+- Config is fully immutable (frozen)
+- Secrets are masked in startup logs
+

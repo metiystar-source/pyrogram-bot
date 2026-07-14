@@ -1,21 +1,25 @@
 /**
  * health.routes.ts
  *
- * Health check endpoint.
+ * Health check endpoints.
  *
  * Purpose:
- * - Returns 200 if the service is running
+ * - Returns 200 if the service is running (shallow check)
+ * - Returns 200 if the service is ready (deep check, including DB)
  * - Used by Docker HEALTHCHECK and Railway healthcheck
- * - Optionally checks DB connectivity (deep health check)
+ *
+ * Paths come from config (env vars) — NO hardcoded values.
  */
 
 import { Router, Request, Response } from 'express';
+import { getConfig } from '../../../infrastructure/config/config.js';
 
 export function createHealthRoutes(): Router {
   const router = Router();
+  const config = getConfig();
 
   // Shallow health check (process is alive)
-  router.get('/health', (_req: Request, res: Response) => {
+  router.get(config.health.path, (_req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       data: {
@@ -27,7 +31,7 @@ export function createHealthRoutes(): Router {
   });
 
   // Readiness check (could check DB connection here)
-  router.get('/ready', (_req: Request, res: Response) => {
+  router.get(config.health.readinessPath, (_req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       data: {

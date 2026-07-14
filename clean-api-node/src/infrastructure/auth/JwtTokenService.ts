@@ -6,16 +6,13 @@
  * Purpose:
  * - Generates and verifies JWT access tokens (HS256)
  * - Generates opaque refresh tokens (also JWT-based, but longer-lived)
- * - Reads secrets and TTLs from application config
+ * - Reads ALL parameters (secrets, TTLs, issuer, audience) from config
+ *
+ * All values come from env vars via config — NO hardcoded values.
  *
  * SOLID:
  * - Dependency Inversion: implements the application port ITokenService
  * - Single Responsibility: only handles JWT operations
- *
- * Security:
- * - Access tokens are short-lived (15m default)
- * - Refresh tokens are long-lived (7d default) and must be stored in DB
- * - Secrets are read from env (min 32 chars)
  */
 
 import jwt from 'jsonwebtoken';
@@ -30,6 +27,8 @@ export class JwtTokenService implements ITokenService {
   private readonly refreshExpiresIn: string;
   private readonly accessTtlSeconds: number;
   private readonly refreshTtlMs: number;
+  private readonly issuer: string;
+  private readonly audience: string;
 
   constructor() {
     const config = getConfig();
@@ -39,6 +38,8 @@ export class JwtTokenService implements ITokenService {
     this.refreshExpiresIn = config.jwt.refreshExpiresIn;
     this.accessTtlSeconds = config.jwt.accessTtlSeconds;
     this.refreshTtlMs = config.jwt.refreshTtlMs;
+    this.issuer = config.jwt.issuer;
+    this.audience = config.jwt.audience;
   }
 
   async generateAccessToken(payload: TokenPayload): Promise<string> {
@@ -46,7 +47,11 @@ export class JwtTokenService implements ITokenService {
       jwt.sign(
         { ...payload, type: 'access' },
         this.accessSecret,
-        { expiresIn: this.accessExpiresIn as jwt.SignOptions['expiresIn'] },
+        {
+          expiresIn: this.accessExpiresIn as jwt.SignOptions['expiresIn'],
+          issuer: this.issuer,
+          audience: this.audience
+        },
         (err, token) => {
           if (err || !token) {
             reject(err ?? new Error('Failed to generate access token'));
@@ -63,7 +68,11 @@ export class JwtTokenService implements ITokenService {
       jwt.sign(
         { ...payload, type: 'refresh' },
         this.refreshSecret,
-        { expiresIn: this.refreshExpiresIn as jwt.SignOptions['expiresIn'] },
+        {
+          expiresIn: this.refreshExpiresIn as jwt.SignOptions['expiresIn'],
+          issuer: this.issuer,
+          audience: this.audience
+        },
         (err, token) => {
           if (err || !token) {
             reject(err ?? new Error('Failed to generate refresh token'));
@@ -77,43 +86,53 @@ export class JwtTokenService implements ITokenService {
 
   async verifyAccessToken(token: string): Promise<TokenPayload> {
     return new Promise((resolve, reject) => {
-      jwt.verify(token, this.accessSecret, (err, decoded) => {
-        if (err) {
-          reject(new TokenInvalidError());
-          return;
+      jwt.verify(
+        token,
+        this.accessSecret,
+        { issuer: this.issuer, audience: this.audience },
+        (err, decoded) => {
+          if (err) {
+            reject(new TokenInvalidError());
+            return;
+          }
+          const payload = decoded as jwt.JwtPayload;
+          if (payload.type !== 'access') {
+            reject(new TokenInvalidError());
+            return;
+          }
+          resolve({
+            userId: payload.userId,
+            email: payload.email,
+            role: payload.role
+          });
         }
-        const payload = decoded as jwt.JwtPayload;
-        if (payload.type !== 'access') {
-          reject(new TokenInvalidError());
-          return;
-        }
-        resolve({
-          userId: payload.userId,
-          email: payload.email,
-          role: payload.role
-        });
-      });
+      );
     });
   }
 
   async decodeRefreshToken(token: string): Promise<TokenPayload | null> {
     return new Promise((resolve) => {
-      jwt.verify(token, this.refreshSecret, (err, decoded) => {
-        if (err || !decoded) {
-          resolve(null);
-          return;
+      jwt.verify(
+        token,
+        this.refreshSecret,
+        { issuer: this.issuer, audience: this.audience },
+        (err, decoded) => {
+          if (err || !decoded) {
+            resolve(null);
+            return;
+          }
+          const payload = decoded as jwt.JwtPayload;
+          if (payload.type !== 'refresh') {
+            resolve(null);
+            return;
+          }
+          resolve({
+            userId: payload.userId,
+            email: payload.email,
+            role: payload.role
+          });
         }
-        const payload = decoded as jwt.JwtPayload;
-        if (payload.type !== 'refresh') {
-          resolve(null);
-          return;
-        }
-        resolve({
-          userId: payload.userId,
-          email: payload.email,
-          role: payload.role
-        });
-      });
+      );
     });
   }
 

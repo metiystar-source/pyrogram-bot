@@ -36,7 +36,7 @@ export function getPrismaClient(): PrismaClient {
   }
 
   prismaClient = new PrismaClient({
-    log: config.app.isDevelopment
+    log: config.database.logging
       ? ['query', 'info', 'warn', 'error']
       : ['error'],
     datasources: {

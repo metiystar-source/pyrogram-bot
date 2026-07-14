@@ -4,8 +4,19 @@
  */
 
 // Config
-export { loadEnvironment, getEnvironment, type Environment } from './config/environment.js';
-export { getConfig, type AppConfig } from './config/config.js';
+export {
+  loadEnvironment,
+  getEnvironment,
+  resetEnvironmentCache,
+  type Environment
+} from './config/environment.js';
+export {
+  getConfig,
+  getConfigSnapshot,
+  resetConfigCache,
+  type AppConfig,
+  type AppEnv
+} from './config/config.js';
 
 // Database
 export { getPrismaClient, disconnectPrisma } from './database/PrismaClientSingleton.js';

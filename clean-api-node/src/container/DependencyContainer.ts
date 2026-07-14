@@ -17,7 +17,7 @@
  */
 
 import { loadEnvironment } from '../infrastructure/config/environment.js';
-import { getConfig, type AppConfig } from '../infrastructure/config/config.js';
+import { getConfig, getConfigSnapshot, type AppConfig } from '../infrastructure/config/config.js';
 import { PinoLogger } from '../infrastructure/logger/PinoLogger.js';
 import { getPrismaClient, disconnectPrisma } from '../infrastructure/database/PrismaClientSingleton.js';
 import { PrismaUserRepository } from '../infrastructure/database/repositories/PrismaUserRepository.js';
@@ -185,6 +185,11 @@ export function initializeContainer(): DependencyContainer {
   };
 
   logger.info('Dependency container initialized.');
+
+  // Log a snapshot of the active configuration (secrets are masked)
+  // This is extremely useful for debugging startup issues
+  logger.info('Active configuration', { snapshot: getConfigSnapshot() });
+
   return container;
 }
 

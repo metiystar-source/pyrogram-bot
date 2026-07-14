@@ -34,12 +34,15 @@ export class PinoLogger implements ILogger {
             }
           }
         : undefined,
-      redact: {
-        paths: ['*.password', '*.passwordHash', '*.token', '*.secret', '*.authorization'],
-        censor: '[REDACTED]'
-      },
+      redact: config.logging.redactEnabled
+        ? {
+            paths: [...config.logging.redactPaths],
+            censor: '[REDACTED]'
+          }
+        : undefined,
       base: {
-        service: 'clean-api-node',
+        service: config.app.name,
+        version: config.app.version,
         env: config.app.env
       }
     });

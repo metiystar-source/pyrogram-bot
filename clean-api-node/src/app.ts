@@ -18,6 +18,8 @@
  *   7. routes
  *   8. error handler (always last)
  *
+ * All values come from config — NO hardcoded values.
+ *
  * SOLID:
  * - Single Responsibility: only builds the Express app
  */
@@ -32,35 +34,50 @@ import { createRouter } from './interfaces/http/routes/index.js';
 import { errorMiddleware } from './interfaces/http/middlewares/error.middleware.js';
 import { requestLoggerMiddleware } from './interfaces/http/middlewares/request-logger.middleware.js';
 
+// HTTP method constants (not config, just a static list of allowed verbs)
+const ALLOWED_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const;
+const ALLOWED_HEADERS = ['Content-Type', 'Authorization'] as const;
+const CORS_PREFLIGHT_MAX_AGE_SECONDS = 86400;
+
 export function createApp(): { app: Express } {
   const container = initializeContainer();
   const { config, logger } = container;
 
   const app = express();
 
-  // 1. Trust proxy (Railway, Heroku, nginx, etc.)
-  app.set('trust proxy', 1);
+  // 1. Trust proxy (Railway, Heroku, nginx, etc.) — configured via env
+  if (config.rateLimit.trustProxy) {
+    app.set('trust proxy', config.http.trustProxyHops);
+  }
 
-  // 2. Security headers
-  app.use(helmet());
+  // 2. Security headers — conditionally enabled via env
+  if (config.helmet.enabled) {
+    app.use(helmet());
+  }
 
-  // 3. CORS
+  // 3. CORS — origins, credentials from env
   app.use(
     cors({
-      origin: config.cors.origins,
-      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization'],
-      credentials: true,
-      maxAge: 86400
+      origin: config.cors.allowAll ? true : config.cors.origins,
+      methods: [...ALLOWED_METHODS],
+      allowedHeaders: [...ALLOWED_HEADERS],
+      credentials: config.cors.credentials,
+      maxAge: CORS_PREFLIGHT_MAX_AGE_SECONDS
     })
   );
 
-  // 4. Compression
-  app.use(compression());
+  // 4. Compression — conditionally enabled, threshold from env
+  if (config.compression.enabled) {
+    app.use(
+      compression({
+        threshold: config.compression.threshold
+      })
+    );
+  }
 
-  // 5. Body parsers
-  app.use(express.json({ limit: '1mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+  // 5. Body parsers — limits from env
+  app.use(express.json({ limit: config.http.bodyLimitJson }));
+  app.use(express.urlencoded({ extended: true, limit: config.http.bodyLimitUrlencoded }));
 
   // 6. Request logger
   app.use(requestLoggerMiddleware(logger));
