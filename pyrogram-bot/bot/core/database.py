@@ -1,0 +1,98 @@
+"""
+database.py
+
+Async database setup using SQLAlchemy 2.0 + asyncpg.
+
+Features:
+- Async engine with connection pooling
+- Async session factory
+- Base model class for all models
+- Graceful shutdown (dispose engine)
+
+SOLID:
+- Single Responsibility: only manages database connections
+"""
+
+from typing import AsyncGenerator
+
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+from sqlalchemy.orm import DeclarativeBase
+
+from bot.core.config import settings
+from bot.core.logger import logger
+
+
+class Base(DeclarativeBase):
+    """Base class for all SQLAlchemy models."""
+    pass
+
+
+# ============================================
+# Engine & Session Factory
+# ============================================
+
+engine = create_async_engine(
+    settings.DATABASE_URL,
+    echo=settings.is_development,
+    pool_size=10,
+    max_overflow=20,
+    pool_timeout=30,
+    pool_pre_ping=True,
+)
+
+async_session_factory = async_sessionmaker(
+    engine,
+    class_=AsyncSession,
+    expire_on_commit=False,
+    autoflush=False,
+    autocommit=False,
+)
+
+
+async def init_db() -> None:
+    """
+    Initialize the database:
+    - Create tables if they don't exist (development only)
+    - In production, use Alembic migrations instead
+    """
+    logger.info('Initializing database...')
+
+    if settings.is_development:
+        # Auto-create tables in development
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        logger.info('Database tables created (development mode)')
+    else:
+        # In production, migrations should be run separately
+        logger.info('Production mode: ensure migrations are run')
+
+    logger.info('Database initialized')
+
+
+async def get_session() -> AsyncGenerator[AsyncSession, None]:
+    """
+    Get an async database session.
+
+    Yields a session and ensures it's closed after use.
+    Used as a dependency in services.
+    """
+    async with async_session_factory() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+        finally:
+            await session.close()
+
+
+async def close_db() -> None:
+    """Dispose of the database engine. Call on shutdown."""
+    logger.info('Closing database connections...')
+    await engine.dispose()
+    logger.info('Database connections closed')
