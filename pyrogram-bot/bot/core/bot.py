@@ -54,7 +54,7 @@ def _register_handlers(app: Client) -> None:
     logger.info('Registering handlers...')
 
     # Command handlers
-    from bot.handlers.command import start, help, admin, ping, voice_chat, media_player
+    from bot.handlers.command import start, help, admin, ping, voice_chat, media_player, queue
 
     start.register(app)
     help.register(app)
@@ -62,6 +62,7 @@ def _register_handlers(app: Client) -> None:
     ping.register(app)
     voice_chat.register(app)
     media_player.register(app)
+    queue.register(app)
 
     # Callback handlers
     from bot.handlers.callback import main_menu, profile
@@ -122,6 +123,8 @@ async def start_bot(app: Client) -> None:
     from bot.services.media.manager import MediaPlayerManager
     from bot.services.media.registry import set_media_player_manager
     from bot.services.media.player import ensure_ffmpeg_available
+    from bot.services.queue.queue_manager import QueueManager
+    from bot.services.queue.registry import set_queue_manager
 
     logger.info('Starting bot...')
 
@@ -226,6 +229,29 @@ async def start_bot(app: Client) -> None:
             exc_info=True,
         )
 
+    # Start Queue Manager (depends on Media Player Manager)
+    logger.info('Starting Queue Manager...')
+    qm_manager = QueueManager(media_player_manager=mp_manager if mp_manager._started else None)
+
+    # Subscribe to queue events for logging
+    async def _on_queue_event(event_data):
+        event_type = event_data.get('event_type', 'unknown')
+        chat_id = event_data.get('chat_id')
+        logger.info('Queue event', event_type=event_type, chat_id=chat_id)
+
+    qm_manager.on_event(_on_queue_event)
+
+    try:
+        await qm_manager.start()
+        set_queue_manager(qm_manager)
+        logger.info('Queue Manager started')
+    except Exception as e:
+        logger.warning(
+            'Queue Manager failed to start',
+            error=str(e),
+            exc_info=True,
+        )
+
     # Get bot info
     me = await app.get_me()
     logger.info(
@@ -256,10 +282,21 @@ async def stop_bot(app: Client) -> None:
     from bot.core.database import close_db
     from bot.services.voice.registry import get_voice_chat_manager, clear_voice_chat_manager
     from bot.services.media.registry import get_media_player_manager, clear_media_player_manager
+    from bot.services.queue.registry import get_queue_manager, clear_queue_manager
 
     logger.info('Stopping bot...')
 
-    # Stop Media Player Manager first (so streams stop before VC)
+    # Stop Queue Manager first (stops all queue playback)
+    qm_manager = get_queue_manager()
+    if qm_manager is not None:
+        try:
+            await qm_manager.shutdown()
+            logger.info('Queue Manager stopped')
+        except Exception as e:
+            logger.warning('Error stopping Queue Manager', error=str(e))
+        clear_queue_manager()
+
+    # Stop Media Player Manager (so streams stop before VC)
     mp_manager = get_media_player_manager()
     if mp_manager is not None:
         try:

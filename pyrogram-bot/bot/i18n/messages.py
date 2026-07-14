@@ -298,3 +298,90 @@ class Messages:
             f'• **موقعیت:** {position} / {duration}\n'
             f'• **کیفیت:** {quality}'
         )
+
+    # ========================================
+    # Queue System
+    # ========================================
+
+    QUEUE_EMPTY = '📋 صف خالی است. با `/qadd <لینک_یا_مسیر>` آهنگ اضافه کنید.'
+    QUEUE_NOT_STARTED = '❌ سیستم صف راه‌اندازی نشده است.'
+    QUEUE_NOT_PLAYING = '❌ هیچ آهنگی در حال پخش نیست.'
+    QUEUE_ADDED = '✅ آهنگ به صف اضافه شد (موقعیت: {position})'
+    QUEUE_ADDED_NEXT = '✅ آهنگ بعد از آهنگ فعلی اضافه شد (موقعیت: {position})'
+    QUEUE_REMOVED = '✅ آهنگ حذف شد: {title}'
+    QUEUE_CLEARED = '✅ صف پاک شد ({count} آهنگ حذف شد)'
+    QUEUE_FULL = '❌ صف پر است (حداکثر {max} آهنگ)'
+    QUEUE_SKIPPED = '⏭️ رفت به آهنگ بعدی: {title}'
+    QUEUE_SKIPPED_END = '✅ صف به پایان رسید.'
+    QUEUE_PREVIOUS = '⏮️ رفت به آهنگ قبلی: {title}'
+    QUEUE_STOPPED = '⏹️ پخش متوقف شد و صف ریست شد.'
+    QUEUE_JUMPED = '⏯️ پرش به آهنگ {position}: {title}'
+    QUEUE_INVALID_POSITION = '❌ موقعیت نامعتبر. بازه مجاز: 1 تا {max}'
+    QUEUE_VOLUME_SET = '🔊 صدا روی {volume}% تنظیم شد'
+    QUEUE_VOLUME_MUTED = '🔇 صدا قطع شد'
+    QUEUE_VOLUME_UNMUTED = '🔊 صدا وصل شد ({volume}%)'
+    QUEUE_LOOP_CHANGED = '{label}'
+    QUEUE_SHUFFLE_CHANGED = '{label}'
+    QUEUE_NO_SOURCE = '❌ لطفاً مسیر یا لینک آهنگ را ارسال کنید.\nمثال: `/qadd /path/to/song.mp3`'
+
+    @staticmethod
+    def queue_status(status: dict) -> str:
+        """Generate a queue status message."""
+        state_label = status.get('state_label', 'متوقف')
+        size = status.get('size', 0)
+        loop_label = status.get('loop_label', '🔁 خاموش')
+        shuffle_label = status.get('shuffle_label', '🔀 خاموش')
+        volume = status.get('volume', {}).get('volume', 100) if isinstance(status.get('volume'), dict) else 100
+        is_muted = status.get('volume', {}).get('is_muted', False) if isinstance(status.get('volume'), dict) else False
+
+        lines = [
+            '📋 **وضعیت صف**\n',
+            f'• **وضعیت:** {state_label}',
+            f'• **تعداد آهنگ‌ها:** {size}',
+            f'• **تکرار:** {loop_label}',
+            f'• **شافل:** {shuffle_label}',
+        ]
+
+        if is_muted:
+            lines.append('• **صدا:** 🔇 بی‌صدا')
+        else:
+            lines.append(f'• **صدا:** 🔊 {volume}%')
+
+        current = status.get('current_track')
+        if current:
+            lines.append(f'\n🎵 **در حال پخش:** {current.get("title", "نامشخص")}')
+
+        upcoming = status.get('upcoming', [])
+        if upcoming:
+            lines.append('\n📋 **آهنگ‌های بعدی:**')
+            for i, track in enumerate(upcoming[:5], 1):
+                title = track.get('title', 'نامشخص')
+                duration = track.get('duration', '??:??')
+                lines.append(f'  {i}. {title} ({duration})')
+
+        if not current and not upcoming and size == 0:
+            lines.append('\n💡 با `/qadd <مسیر>` آهنگ اضافه کنید')
+
+        return '\n'.join(lines)
+
+    @staticmethod
+    def queue_list(tracks: list, current_position: int = -1) -> str:
+        """Generate a queue list message."""
+        if not tracks:
+            return '📋 **صف پخش**\n\nصف خالی است.'
+
+        lines = ['📋 **صف پخش**\n']
+        for i, track in enumerate(tracks[:20]):  # Show max 20 tracks
+            title = track.get('title', 'نامشخص') if isinstance(track, dict) else str(track)
+            duration = track.get('duration', '??:??') if isinstance(track, dict) else ''
+            position = i + 1
+
+            if i == current_position:
+                lines.append(f'▶️ **{position}.** {title} ({duration}) ← در حال پخش')
+            else:
+                lines.append(f'  {position}. {title} ({duration})')
+
+        if len(tracks) > 20:
+            lines.append(f'\n... و {len(tracks) - 20} آهنگ دیگر')
+
+        return '\n'.join(lines)
