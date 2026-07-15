@@ -54,7 +54,7 @@ def _register_handlers(app: Client) -> None:
     logger.info('Registering handlers...')
 
     # Command handlers
-    from bot.handlers.command import start, help, admin, ping, voice_chat, media_player, queue
+    from bot.handlers.command import start, help, admin, ping, voice_chat, media_player, queue, performance
 
     start.register(app)
     help.register(app)
@@ -63,6 +63,7 @@ def _register_handlers(app: Client) -> None:
     voice_chat.register(app)
     media_player.register(app)
     queue.register(app)
+    performance.register(app)
 
     # Callback handlers
     from bot.handlers.callback import main_menu, profile
@@ -122,6 +123,7 @@ async def start_bot(app: Client) -> None:
     - Log bot info
     """
     from bot.core.database import init_db
+    from bot.core.redis_client import init_redis
     from bot.services.voice.manager import VoiceChatManager
     from bot.services.voice.registry import set_voice_chat_manager
     from bot.services.media.manager import MediaPlayerManager
@@ -131,11 +133,24 @@ async def start_bot(app: Client) -> None:
     from bot.services.queue.registry import set_queue_manager
     from bot.services.security.security_manager import SecurityManager
     from bot.services.security.registry import set_security_manager
+    from bot.services.cache.performance_monitor import get_performance_monitor
+    from bot.services.cache.cleanup_service import get_cleanup_service
 
     logger.info('Starting bot...')
 
     # Initialize database
     await init_db()
+
+    # Initialize Redis/cache
+    await init_redis()
+
+    # Start performance monitor
+    monitor = get_performance_monitor()
+    await monitor.start()
+
+    # Start cleanup service
+    cleanup = get_cleanup_service()
+    await cleanup.start()
 
     # Start Pyrogram
     await app.start()
@@ -300,10 +315,13 @@ async def stop_bot(app: Client) -> None:
     - Close database connections
     """
     from bot.core.database import close_db
+    from bot.core.redis_client import close_redis
     from bot.services.voice.registry import get_voice_chat_manager, clear_voice_chat_manager
     from bot.services.media.registry import get_media_player_manager, clear_media_player_manager
     from bot.services.queue.registry import get_queue_manager, clear_queue_manager
     from bot.services.security.registry import get_security_manager, clear_security_manager
+    from bot.services.cache.performance_monitor import get_performance_monitor
+    from bot.services.cache.cleanup_service import get_cleanup_service
 
     logger.info('Stopping bot...')
 
@@ -347,7 +365,28 @@ async def stop_bot(app: Client) -> None:
             logger.warning('Error stopping Security Manager', error=str(e))
         clear_security_manager()
 
+    # Stop cleanup service
+    cleanup = get_cleanup_service()
+    try:
+        await cleanup.stop()
+        logger.info('Cleanup service stopped')
+    except Exception as e:
+        logger.warning('Error stopping cleanup service', error=str(e))
+
+    # Stop performance monitor
+    monitor = get_performance_monitor()
+    try:
+        await monitor.stop()
+        logger.info('Performance monitor stopped')
+    except Exception as e:
+        logger.warning('Error stopping performance monitor', error=str(e))
+
     await app.stop()
+
+    # Close Redis
+    await close_redis()
+    logger.info('Redis disconnected')
+
     await close_db()
 
     logger.info('Bot stopped. Goodbye!')

@@ -77,6 +77,33 @@ class Settings(BaseSettings):
     RATE_LIMIT_MAX: int = Field(default=20, description='Max requests per window')
 
     # ========================================
+    # Redis (optional — falls back to in-memory cache)
+    # ========================================
+    REDIS_URL: str = Field(
+        default='',
+        description='Redis URL (empty = use in-memory cache). Example: redis://localhost:6379/0'
+    )
+    REDIS_ENABLED: bool = Field(default=False, description='Enable Redis caching')
+    CACHE_TTL_SETTINGS: int = Field(default=300, description='Cache TTL for settings (seconds)')
+    CACHE_TTL_PERMISSIONS: int = Field(default=60, description='Cache TTL for permissions (seconds)')
+    CACHE_TTL_USER: int = Field(default=120, description='Cache TTL for user data (seconds)')
+
+    # ========================================
+    # Database Pool Tuning
+    # ========================================
+    DB_POOL_SIZE: int = Field(default=5, description='Database connection pool size')
+    DB_MAX_OVERFLOW: int = Field(default=10, description='Max overflow connections')
+    DB_POOL_TIMEOUT: int = Field(default=30, description='Pool timeout in seconds')
+    DB_STATEMENT_TIMEOUT: int = Field(default=10000, description='Statement timeout in ms')
+
+    # ========================================
+    # Performance
+    # ========================================
+    GC_INTERVAL_SECONDS: int = Field(default=300, description='Garbage collection interval')
+    CACHE_CLEANUP_INTERVAL: int = Field(default=600, description='Cache cleanup interval')
+    PERFORMANCE_MONITOR_INTERVAL: int = Field(default=60, description='Perf monitor interval')
+
+    # ========================================
     # Webhook (optional)
     # ========================================
     WEBHOOK_URL: str = Field(default='', description='Webhook URL (empty = polling)')
