@@ -110,6 +110,18 @@ class Settings(BaseSettings):
     WEBHOOK_PORT: int = Field(default=8443, description='Webhook port')
 
     # ========================================
+    # Health Check
+    # ========================================
+    HEALTH_CHECK_PORT: int = Field(default=8080, description='Health check HTTP server port')
+
+    # ========================================
+    # Auto Restart
+    # ========================================
+    AUTO_RESTART: bool = Field(default=True, description='Auto-restart on crash')
+    MAX_RESTART_ATTEMPTS: int = Field(default=5, description='Max restart attempts')
+    RESTART_DELAY_SECONDS: int = Field(default=10, description='Delay between restarts')
+
+    # ========================================
     # Derived Properties
     # ========================================
     @property

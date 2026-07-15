@@ -1,38 +1,136 @@
+# ============================================
+# Pyrogram Bot — Docker Compose
+# ============================================
+# Complete stack: PostgreSQL + Redis + Bot
+# with health checks, auto-restart, and volumes
+# ============================================
+
 version: '3.8'
 
 services:
+  # ==========================================
+  # PostgreSQL Database
+  # ==========================================
   postgres:
     image: postgres:16-alpine
-    container_name: pyrogram-bot-db
+    container_name: pyrogram-bot-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: pyrogram_bot
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-pyrogram_bot}
+      PGDATA: /var/lib/postgresql/data/pgdata
     ports:
-      - '5432:5432'
+      - '${POSTGRES_PORT:-5432}:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      test: ['CMD-SHELL', f'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 30s
+    networks:
+      - bot-network
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
 
+  # ==========================================
+  # Redis Cache (optional but recommended)
+  # ==========================================
+  redis:
+    image: redis:7-alpine
+    container_name: pyrogram-bot-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru
+    ports:
+      - '${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - bot-network
+    logging:
+      driver: json-file
+      options:
+        max-size: '5m'
+        max-file: '3'
+
+  # ==========================================
+  # Bot Application
+  # ==========================================
   bot:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: pyrogram-bot-app
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     env_file:
       - .env
     environment:
-      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/pyrogram_bot
+      # Override DATABASE_URL to use the Docker service name
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-pyrogram_bot}
+      # Override REDIS_URL to use the Docker service name
+      REDIS_URL: redis://redis:6379/0
+      REDIS_ENABLED: 'true'
+      # Health check
+      HEALTH_CHECK_PORT: '8080'
+      # Wait for dependencies
+      WAIT_TIMEOUT: '60'
+    ports:
+      - '${HEALTH_CHECK_PORT:-8080}:8080'  # Health check endpoint
     volumes:
-      - ./bot:/app/bot
+      # Mount source code for development (comment out for production)
+      - ./bot:/app/bot:ro
+      - ./tests:/app/tests:ro
       - ./migrations:/app/migrations
+      # Persistent logs
+      - bot_logs:/app/logs
+      # Temporary files (media downloads, etc.)
+      - bot_tmp:/app/tmp
+    healthcheck:
+      test: ['/app/healthcheck.sh']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - bot-network
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '5'
 
+# ==========================================
+# Volumes
+# ==========================================
 volumes:
   postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  bot_logs:
+    driver: local
+  bot_tmp:
+    driver: local
+
+# ==========================================
+# Networks
+# ==========================================
+networks:
+  bot-network:
+    driver: bridge
