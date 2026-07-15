@@ -58,6 +58,7 @@ async def init_db() -> None:
     Initialize the database:
     - Create tables if they don't exist (development only)
     - In production, use Alembic migrations instead
+    - Initialize default settings
     """
     logger.info('Initializing database...')
 
@@ -70,7 +71,27 @@ async def init_db() -> None:
         # In production, migrations should be run separately
         logger.info('Production mode: ensure migrations are run')
 
+    # Initialize default settings
+    await _initialize_default_settings()
+
     logger.info('Database initialized')
+
+
+async def _initialize_default_settings() -> None:
+    """Initialize default settings if they don't exist."""
+    try:
+        async with async_session_factory() as session:
+            from bot.services.setting_service import SettingService
+            service = SettingService(session)
+            created = await service.initialize_defaults()
+            if created > 0:
+                logger.info('Default settings initialized', count=created)
+    except Exception as e:
+        logger.warning(
+            'Failed to initialize default settings',
+            error=str(e),
+            exc_info=True,
+        )
 
 
 async def get_session() -> AsyncGenerator[AsyncSession, None]:
