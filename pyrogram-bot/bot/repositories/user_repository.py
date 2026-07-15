@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.models.user import User, UserRole
 from bot.repositories.base import BaseRepository
+from bot.utils.time_utils import utcnow
 
 
 class UserRepository(BaseRepository[User]):
@@ -73,7 +74,7 @@ class UserRepository(BaseRepository[User]):
             existing.last_name = last_name or existing.last_name
             existing.username = username.lower() if username else None
             existing.language_code = language_code or existing.language_code
-            existing.last_activity = datetime.utcnow()
+            existing.last_activity = utcnow()
             existing.total_commands += 1
             await self.session.flush()
             return existing
@@ -87,7 +88,7 @@ class UserRepository(BaseRepository[User]):
             language_code=language_code,
             role=UserRole.USER,
             is_active=True,
-            last_activity=datetime.utcnow(),
+            last_activity=utcnow(),
             total_commands=1,
         )
 
@@ -126,7 +127,7 @@ class UserRepository(BaseRepository[User]):
         stmt = (
             update(User)
             .where(User.telegram_id == telegram_id)
-            .values(last_activity=datetime.utcnow())
+            .values(last_activity=utcnow())
         )
         await self.session.execute(stmt)
         await self.session.flush()

@@ -26,6 +26,7 @@ import psutil  # type: ignore
 
 from bot.core.config import settings
 from bot.core.logger import logger
+from bot.utils.time_utils import utcnow
 
 
 @dataclass
@@ -195,7 +196,7 @@ class PerformanceMonitor:
             pass
 
         snapshot = PerformanceSnapshot(
-            timestamp=datetime.utcnow(),
+            timestamp=utcnow(),
             rss_mb=rss_mb,
             vms_mb=vms_mb,
             memory_percent=mem_percent,

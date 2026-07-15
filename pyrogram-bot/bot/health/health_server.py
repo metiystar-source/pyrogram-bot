@@ -28,6 +28,7 @@ from typing import Optional
 from aiohttp import web
 
 from bot.core.logger import logger
+from bot.utils.time_utils import utcnow
 
 
 class HealthServer:
@@ -117,7 +118,7 @@ class HealthServer:
         """
         return web.json_response({
             'status': 'healthy',
-            'timestamp': datetime.utcnow().isoformat() + 'Z',
+            'timestamp': utcnow().isoformat() + 'Z',
             'uptime_seconds': self._get_uptime(),
         })
 
@@ -167,7 +168,7 @@ class HealthServer:
         return web.json_response(
             {
                 'status': 'healthy' if all_healthy else 'unhealthy',
-                'timestamp': datetime.utcnow().isoformat() + 'Z',
+                'timestamp': utcnow().isoformat() + 'Z',
                 'checks': checks,
             },
             status=status_code,
@@ -180,7 +181,7 @@ class HealthServer:
             'uptime_formatted': self._format_uptime(),
             'bot_ready': self._bot_ready,
             'pid': os.getpid(),
-            'timestamp': datetime.utcnow().isoformat() + 'Z',
+            'timestamp': utcnow().isoformat() + 'Z',
         }
 
         # Add performance stats if available

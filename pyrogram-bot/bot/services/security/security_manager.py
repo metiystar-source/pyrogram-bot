@@ -45,6 +45,7 @@ from bot.services.security.roles import (
     get_role,
 )
 from bot.services.user_service import UserService
+from bot.utils.time_utils import utcnow
 
 
 # ============================================
@@ -77,7 +78,7 @@ class SuspiciousActivityTracker:
             Number of failures in the current window
         """
         async with self._lock:
-            now = datetime.utcnow()
+            now = utcnow()
             failures = self._failures[user_id]
 
             # Remove old entries
@@ -92,7 +93,7 @@ class SuspiciousActivityTracker:
         """Check if a user has too many failures."""
         async with self._lock:
             failures = self._failures.get(user_id, deque())
-            cutoff = datetime.utcnow() - self._window
+            cutoff = utcnow() - self._window
             recent = [f for f in failures if f >= cutoff]
             return len(recent) >= self._max_failures
 

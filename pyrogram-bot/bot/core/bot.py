@@ -297,13 +297,16 @@ async def start_bot(app: Client) -> None:
     )
 
     # Log startup banner
-    print('\n' + '=' * 50)
-    print(f'  🤖 {me.first_name} فعال شد')
-    print(f'  👥 Username: @{me.username}')
-    print(f'  🆔 ID: {me.id}')
-    print(f'  🌍 Environment: {settings.ENVIRONMENT}')
-    print(f'  🎵 FFmpeg: {"✅" if ffmpeg_available else "❌"}')
-    print('=' * 50 + '\n')
+    banner = (
+        f'\n{"=" * 50}\n'
+        f'  🤖 {me.first_name} فعال شد\n'
+        f'  👥 Username: @{me.username}\n'
+        f'  🆔 ID: {me.id}\n'
+        f'  🌍 Environment: {settings.ENVIRONMENT}\n'
+        f'  🎵 FFmpeg: {"✅" if ffmpeg_available else "❌"}\n'
+        f'{"=" * 50}\n'
+    )
+    logger.info(banner)
 
 
 async def stop_bot(app: Client) -> None:

@@ -41,6 +41,7 @@ from bot.services.media.states import (
     get_state_label,
     is_playback_state,
 )
+from bot.utils.time_utils import utcnow
 
 
 # ============================================
@@ -246,7 +247,7 @@ class MediaPlayerManager:
                 # 5. Update state
                 info.media_info = media_info
                 info.quality = quality
-                info.started_at = datetime.utcnow()
+                info.started_at = utcnow()
                 info.error = None
 
                 # 6. Transition to PLAYING
@@ -301,7 +302,7 @@ class MediaPlayerManager:
             # Dispose the player
             await self._resource_manager.unregister(chat_id)
 
-            info.finished_at = datetime.utcnow()
+            info.finished_at = utcnow()
             await self._set_state(chat_id, MediaPlayerState.IDLE)
 
             await self._emit_event(PlaybackEventType.STOPPED, info, reason=reason)
@@ -323,7 +324,7 @@ class MediaPlayerManager:
             if player:
                 await player.pause()
 
-            info.paused_at = datetime.utcnow()
+            info.paused_at = utcnow()
             await self._set_state(chat_id, MediaPlayerState.PAUSED)
 
             await self._emit_event(PlaybackEventType.PAUSED, info)
@@ -482,7 +483,7 @@ class MediaPlayerManager:
             # Playback finished naturally (EOF)
             logger.info('Playback finished naturally', chat_id=chat_id)
 
-            info.finished_at = datetime.utcnow()
+            info.finished_at = utcnow()
             await self._set_state(chat_id, MediaPlayerState.IDLE)
             await self._resource_manager.unregister(chat_id)
             await self._emit_event(PlaybackEventType.FINISHED, info)
@@ -518,7 +519,7 @@ class MediaPlayerManager:
             'chat_id': info.chat_id,
             'state': info.state.value,
             'media': info.media_info.to_dict() if info.media_info else None,
-            'timestamp': datetime.utcnow().isoformat(),
+            'timestamp': utcnow().isoformat(),
             'reason': reason,
             **extra,
         }

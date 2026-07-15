@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.models.queue_track import QueueTrack, TrackStatus
 from bot.repositories.base import BaseRepository
+from bot.utils.time_utils import utcnow
 
 
 class QueueTrackRepository(BaseRepository[QueueTrack]):
@@ -167,9 +168,9 @@ class QueueTrackRepository(BaseRepository[QueueTrack]):
         }
 
         if status == TrackStatus.PLAYING:
-            updates['started_at'] = datetime.utcnow()
+            updates['started_at'] = utcnow()
         elif status in (TrackStatus.PLAYED, TrackStatus.SKIPPED, TrackStatus.FAILED):
-            updates['ended_at'] = datetime.utcnow()
+            updates['ended_at'] = utcnow()
             if error_message:
                 updates['error_message'] = error_message
 

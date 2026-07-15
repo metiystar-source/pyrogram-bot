@@ -108,9 +108,9 @@ class TestPerformanceMonitor:
 class TestPerformanceSnapshot:
 
     def test_to_dict(self):
-        from datetime import datetime
+        from datetime import timezone, datetime
         snapshot = PerformanceSnapshot(
-            timestamp=datetime.utcnow(),
+            timestamp=datetime.now(timezone.utc),
             rss_mb=100.5,
             vms_mb=200.0,
             memory_percent=5.0,

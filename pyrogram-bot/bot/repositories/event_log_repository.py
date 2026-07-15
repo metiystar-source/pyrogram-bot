@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.models.event_log import EventLog, EventCategory, EventLevel
 from bot.repositories.base import BaseRepository
+from bot.utils.time_utils import utcnow
 
 
 class EventLogRepository(BaseRepository[EventLog]):
@@ -73,7 +74,7 @@ class EventLogRepository(BaseRepository[EventLog]):
             duration_seconds=duration_seconds,
             error_message=error_message,
             error_stack=error_stack,
-            timestamp=timestamp or datetime.utcnow(),
+            timestamp=timestamp or utcnow(),
         )
 
     # ========================================
@@ -190,7 +191,7 @@ class EventLogRepository(BaseRepository[EventLog]):
         Returns the number of deleted rows.
         """
         from datetime import timedelta
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = utcnow() - timedelta(days=days)
 
         stmt = delete(EventLog).where(EventLog.timestamp < cutoff)
         result = await self.session.execute(stmt)
@@ -209,7 +210,7 @@ class EventLogRepository(BaseRepository[EventLog]):
     async def get_stats(self, days: int = 7) -> dict:
         """Get event log statistics for the last N days."""
         from datetime import timedelta
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = utcnow() - timedelta(days=days)
 
         total = await self.session.scalar(
             select(func.count())

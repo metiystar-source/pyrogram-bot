@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.models.audit_log import AuditLog, AuditAction
 from bot.repositories.base import BaseRepository
+from bot.utils.time_utils import utcnow
 
 
 class AuditLogRepository(BaseRepository[AuditLog]):
@@ -76,7 +77,7 @@ class AuditLogRepository(BaseRepository[AuditLog]):
             reason=reason,
             extra_data=metadata,  # Map to extra_data column
             ip_address=ip_address,
-            timestamp=timestamp or datetime.utcnow(),
+            timestamp=timestamp or utcnow(),
         )
 
     # ========================================
@@ -206,7 +207,7 @@ class AuditLogRepository(BaseRepository[AuditLog]):
 
         Returns the number of deleted rows.
         """
-        cutoff = datetime.utcnow().replace(
+        cutoff = utcnow().replace(
             hour=0, minute=0, second=0, microsecond=0
         )
         from datetime import timedelta
@@ -223,7 +224,7 @@ class AuditLogRepository(BaseRepository[AuditLog]):
     async def get_stats(self, days: int = 7) -> dict:
         """Get audit log statistics for the last N days."""
         from datetime import timedelta
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = utcnow() - timedelta(days=days)
 
         total = await self.session.scalar(
             select(func.count())

@@ -50,6 +50,7 @@ from bot.services.voice.states import (
     get_state_label,
     is_active_state,
 )
+from bot.utils.time_utils import utcnow
 
 
 # ============================================
@@ -238,7 +239,7 @@ class VoiceChatManager:
                     raise VoiceChatConnectionFailedError(chat_id, 'client returned False')
 
                 # Success!
-                info.last_joined_at = datetime.utcnow()
+                info.last_joined_at = utcnow()
                 info.reconnect_attempts = 0
                 info.last_error = None
                 await self._set_state(chat_id, VoiceChatState.CONNECTED)
@@ -304,7 +305,7 @@ class VoiceChatManager:
             except Exception as e:
                 logger.warning('Error during leave', chat_id=chat_id, error=str(e))
 
-            info.last_disconnected_at = datetime.utcnow()
+            info.last_disconnected_at = utcnow()
             info.reconnect_attempts = 0
             await self._set_state(chat_id, VoiceChatState.IDLE)
 
@@ -393,7 +394,7 @@ class VoiceChatManager:
                 success = await self._client.join(chat_id)
 
                 if success:
-                    info.last_joined_at = datetime.utcnow()
+                    info.last_joined_at = utcnow()
                     info.reconnect_attempts = 0
                     info.total_reconnects += 1
                     info.last_error = None

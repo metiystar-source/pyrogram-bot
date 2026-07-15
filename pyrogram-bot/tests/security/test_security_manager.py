@@ -10,7 +10,7 @@ mocks.
 
 import asyncio
 import pytest
-from datetime import datetime, timedelta
+from datetime import timezone, datetime, timedelta
 
 from bot.services.security.security_manager import (
     SecurityManager,
@@ -73,7 +73,7 @@ class TestSuspiciousActivityTracker:
     async def test_old_failures_expired(self):
         tracker = SuspiciousActivityTracker(max_failures=3, window_seconds=60)
         # Add old failures directly to the deque
-        old_time = datetime.utcnow() - timedelta(seconds=120)
+        old_time = datetime.now(timezone.utc) - timedelta(seconds=120)
         tracker._failures[123].append(old_time)
         tracker._failures[123].append(old_time)
         tracker._failures[123].append(old_time)

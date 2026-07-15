@@ -112,7 +112,7 @@ class TestAuditLogModel:
         log = AuditLog(
             action=AuditAction.LOGIN_SUCCESS,
             outcome='success',
-            timestamp=__import__('datetime').datetime.utcnow(),
+            timestamp=__import__('datetime').datetime.now(__import__('datetime').timezone.utc),
         )
         assert log.outcome == 'success'
 
@@ -155,6 +155,6 @@ class TestEventLogModel:
             event_type='bot_started',
             message='Bot started',
             level=EventLevel.INFO,
-            timestamp=__import__('datetime').datetime.utcnow(),
+            timestamp=__import__('datetime').datetime.now(__import__('datetime').timezone.utc),
         )
         assert log.level == EventLevel.INFO

@@ -14,7 +14,7 @@ Tests:
 
 import asyncio
 import pytest
-from datetime import datetime, timedelta
+from datetime import timezone, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from bot.services.security.exceptions import (
@@ -177,7 +177,7 @@ class TestSuspiciousActivityTracking:
         tracker = SuspiciousActivityTracker(max_failures=3, window_seconds=60)
 
         # Add old failures directly
-        old_time = datetime.utcnow() - timedelta(seconds=120)
+        old_time = datetime.now(timezone.utc) - timedelta(seconds=120)
         tracker._failures[123].append(old_time)
         tracker._failures[123].append(old_time)
         tracker._failures[123].append(old_time)
