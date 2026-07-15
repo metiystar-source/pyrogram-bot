@@ -78,11 +78,12 @@ class Messages:
     @staticmethod
     def profile(user: User) -> str:
         """Generate a profile message for a user."""
+        username_line = f'• **یوزرنیم:** @{user.username}\n' if user.username else '• **یوزرنیم:** ندارد\n'
         return (
             '👤 **پروفایل شما**\n\n'
             f'• **نام:** {user.full_name}\n'
             f'• **شناسه تلگرام:** `{user.telegram_id}`\n'
-            f'• **یوزرنیم:** @{user.username}' if user.username else '• **یوزرنیم:** ندارد' + '\n'
+            f'{username_line}'
             f'• **نقش:** {user.display_role}\n'
             f'• **وضعیت:** {"فعال ✅" if user.is_active else "غیرفعال ❌"}\n'
             f'• **تعداد دستورات:** {user.total_commands}\n'
