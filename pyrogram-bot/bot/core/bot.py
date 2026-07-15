@@ -129,6 +129,10 @@ async def start_bot(app: Client) -> None:
     from bot.services.media.manager import MediaPlayerManager
     from bot.services.media.registry import set_media_player_manager
     from bot.services.media.player import ensure_ffmpeg_available
+    from bot.services.media.streaming import (
+        create_stream_sink,
+        AdapterStreamSink,
+    )
     from bot.services.queue.queue_manager import QueueManager
     from bot.services.queue.registry import set_queue_manager
     from bot.services.security.security_manager import SecurityManager
@@ -213,17 +217,12 @@ async def start_bot(app: Client) -> None:
     # Start Media Player Manager
     logger.info('Starting Media Player Manager...')
 
-    # Stream sink: send audio bytes to the voice chat
-    # This is a placeholder — in a real deployment, this would call
-    # pytgcalls to stream the audio to the voice chat.
-    async def _stream_sink(chat_id: int, data: bytes) -> None:
-        """Send audio bytes to the voice chat for the given chat."""
-        # In production, this would be:
-        # vc_manager = get_voice_chat_manager()
-        # if vc_manager and vc_manager.is_started:
-        #     await vc_manager.send_audio(chat_id, data)
-        # For now, we just log the chunk size (debug level only)
-        logger.debug('Audio chunk sent', chat_id=chat_id, bytes=len(data))
+    # Create the stream sink that bridges Media Player → Voice Chat
+    # Uses PyTgCalls if available, otherwise falls back to Mock
+    stream_sink = create_stream_sink(
+        voice_chat_manager=vc_manager if vc_manager.is_started else None,
+    )
+    stream_adapter = AdapterStreamSink(stream_sink)
 
     # Check if FFmpeg is available
     ffmpeg_available = True
@@ -237,9 +236,12 @@ async def start_bot(app: Client) -> None:
         ffmpeg_available = False
 
     mp_manager = MediaPlayerManager(
-        stream_sink=_stream_sink,
+        stream_sink=stream_adapter.get_callback(),
         use_mock_player=not ffmpeg_available,
     )
+
+    # Subscribe to media player events for stream lifecycle management
+    mp_manager.on_event(stream_adapter.get_event_handler())
 
     # Subscribe to media player events for logging
     async def _on_media_event(event_data):

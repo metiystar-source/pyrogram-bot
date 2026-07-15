@@ -13,6 +13,13 @@ TgCrypto==1.2.5
 pytgcalls>=2.1.0
 
 # ============================================
+# Audio Streaming (requires pytgcalls)
+# ============================================
+# For streaming audio to voice chats
+# Already included via pytgcalls, but listed for clarity
+# tgcalls is a dependency of pytgcalls
+
+# ============================================
 # Database
 # ============================================
 SQLAlchemy[asyncio]==2.0.32
