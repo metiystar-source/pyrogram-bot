@@ -1,2 +1,22 @@
+# Ignore everything by default
+*
+
+# Allow pyrogram-bot directory
+!pyrogram-bot/
+!pyrogram-bot/**
+
+# Allow specific files
+!.gitignore
+
+# Ignore sensitive files
+.env
+*.tar.gz
+*.zip
+
+# Ignore other projects
+clean-api-node/
+download/
+upload/
 skills/
-node_modules/
+__pycache__/
+*.pyc
