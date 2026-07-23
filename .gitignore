@@ -1,22 +1,47 @@
-# Ignore everything by default
-*
+# Dependencies
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+.venv/
+*.egg-info/
+dist/
+build/
 
-# Allow pyrogram-bot directory
-!pyrogram-bot/
-!pyrogram-bot/**
-
-# Allow specific files
-!.gitignore
-
-# Ignore sensitive files
+# Environment
 .env
+.env.local
+.env.*.local
+
+# Database
+*.db
+*.sqlite3
+
+# Sessions
+*.session
+*.session-journal
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Logs
+logs/
+*.log
+
+# Archives
 *.tar.gz
 *.zip
 
-# Ignore other projects
+# Other projects
 clean-api-node/
 download/
 upload/
 skills/
-__pycache__/
-*.pyc
+pyrogram-bot/

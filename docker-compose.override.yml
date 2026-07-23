@@ -1,0 +1,63 @@
+# ============================================
+# Docker Compose Override — Development
+# ============================================
+# This file is automatically loaded by docker-compose
+# and overrides settings for development.
+#
+# Usage:
+#   docker-compose up            # Uses both files
+#   docker-compose -f docker-compose.yml up  # Production only
+# ============================================
+
+version: '3.8'
+
+services:
+  postgres:
+    ports:
+      - '5432:5432'  # Expose for local dev tools
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: pyrogram_bot
+
+  redis:
+    ports:
+      - '6379:6379'  # Expose for local dev tools
+
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      # No cache for dev builds
+      args:
+        BUILDKIT_INLINE_CACHE: 1
+    environment:
+      ENVIRONMENT: development
+      LOG_LEVEL: DEBUG
+      # Use mock for voice chat in development
+      USE_MOCK_VC: 'true'
+      # Disable Redis in dev (use in-memory)
+      REDIS_ENABLED: 'false'
+    volumes:
+      # Full source mount with hot reload capability
+      - ./bot:/app/bot
+      - ./tests:/app/tests
+      - ./migrations:/app/migrations
+      - ./requirements.txt:/app/requirements.txt:ro
+      - ./.env:/app/.env:ro
+      # Logs and temp
+      - bot_logs:/app/logs
+      - bot_tmp:/app/tmp
+    # Override command for development with auto-reload
+    command: >
+      /bin/sh -c "
+        echo '🔄 Development mode with auto-reload...' &&
+        pip install --user watchdog &&
+        python -m bot.main
+      "
+    healthcheck:
+      # More lenient in development
+      interval: 60s
+      timeout: 15s
+      retries: 5
+      start_period: 90s

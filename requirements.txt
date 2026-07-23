@@ -1,0 +1,65 @@
+# ============================================
+# Core
+# ============================================
+pyrogram==2.0.106
+TgCrypto==1.2.5
+
+# ============================================
+# Voice Chat
+# ============================================
+# NOTE: tgcalls requires compilation. On systems without build tools,
+# the bot will fall back to MockVoiceChatClient automatically.
+# Install with: pip install pytgcalls
+pytgcalls>=2.1.0
+
+# ============================================
+# Audio Streaming (requires pytgcalls)
+# ============================================
+# For streaming audio to voice chats
+# Already included via pytgcalls, but listed for clarity
+# tgcalls is a dependency of pytgcalls
+
+# ============================================
+# Database
+# ============================================
+SQLAlchemy[asyncio]==2.0.32
+asyncpg==0.29.0
+alembic==1.13.2
+
+# ============================================
+# Config & Validation
+# ============================================
+pydantic==2.8.2
+pydantic-settings==2.4.0
+
+# ============================================
+# Logging
+# ============================================
+structlog==24.4.0
+rich==13.7.1
+
+# ============================================
+# Utilities
+# ============================================
+python-dotenv==1.0.1
+
+# ============================================
+# Redis (optional — improves performance)
+# ============================================
+redis>=5.0.0
+
+# ============================================
+# Performance Monitoring
+# ============================================
+psutil>=5.9.0
+
+# ============================================
+# Health Check Server
+# ============================================
+aiohttp>=3.9.0
+
+# ============================================
+# Testing
+# ============================================
+pytest==8.3.2
+pytest-asyncio==0.23.8

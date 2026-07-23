@@ -1,0 +1,39 @@
+# ============================================
+# Railway Configuration
+# ============================================
+# This file configures the deployment on Railway.app
+# ============================================
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+watchPatterns = [
+  "/bot/**",
+  "/requirements.txt",
+  "/Dockerfile"
+]
+
+[deploy]
+startCommand = "/app/entrypoint.sh"
+healthcheckPath = "/health/ready"
+healthcheckTimeout = 100
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10
+replicas = 1
+
+# ============================================
+# Environment Variables (set in Railway dashboard)
+# ============================================
+# Required:
+#   BOT_TOKEN        — from @BotFather
+#   API_ID           — from https://my.telegram.org
+#   API_HASH         — from https://my.telegram.org
+#   BOT_OWNER_ID     — your Telegram user ID
+#   DATABASE_URL     — auto-injected by Railway PostgreSQL addon
+#
+# Optional:
+#   REDIS_URL        — auto-injected by Railway Redis addon
+#   REDIS_ENABLED    — "true" if Redis addon is added
+#   ENVIRONMENT      — "production"
+#   LOG_LEVEL        — "INFO" or "WARNING"
+#   HEALTH_CHECK_PORT — "8080" (default)
